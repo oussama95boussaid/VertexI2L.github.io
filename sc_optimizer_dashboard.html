@@ -1,0 +1,232 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.root{padding:1rem 0}
+.kpi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:1.25rem}
+.kpi{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:10px 12px}
+.kpi-lbl{font-size:11px;color:var(--color-text-secondary);margin-bottom:3px}
+.kpi-val{font-size:22px;font-weight:500;line-height:1.1}
+.kpi-sub{font-size:11px;color:var(--color-text-secondary);margin-top:3px}
+.ok{color:#1D9E75}.warn{color:#BA7517}.bad{color:#E24B4A}
+.section{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:1rem 1.25rem;margin-bottom:1rem}
+.sec-title{font-size:12px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.75rem}
+.ctrl-row{display:flex;align-items:center;gap:10px;margin-bottom:.6rem;font-size:13px}
+.ctrl-lbl{min-width:110px;color:var(--color-text-secondary)}
+.ctrl-val{min-width:52px;text-align:right;font-weight:500;font-size:13px;color:var(--color-text-primary)}
+.route-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:1rem}
+.rcard{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:12px 14px;position:relative}
+.rcard.optimal{border:2px solid #1D9E75}
+.rcard.avoided{opacity:.45}
+.rcard-badge{display:inline-block;font-size:10px;font-weight:500;padding:2px 8px;border-radius:99px;margin-bottom:6px}
+.badge-ok{background:#EAF3DE;color:#27500A}
+.badge-warn{background:#FAEEDA;color:#633806}
+.badge-bad{background:#FCEBEB;color:#791F1F}
+.badge-off{background:var(--color-background-secondary);color:var(--color-text-secondary)}
+.rcard-name{font-size:14px;font-weight:500;color:var(--color-text-primary);margin-bottom:4px}
+.rcard-gc{font-size:20px;font-weight:500;margin-bottom:2px}
+.rcard-sub{font-size:11px;color:var(--color-text-secondary)}
+.alloc-bar{height:5px;border-radius:3px;margin:8px 0 4px;transition:width .4s}
+.alloc-lbl{font-size:11px;color:var(--color-text-secondary)}
+.verdict{border-radius:var(--border-radius-md);padding:10px 14px;font-size:13px;line-height:1.5;border-left:3px solid}
+.verdict.ok{background:#EAF3DE;border-color:#1D9E75;color:#085041}
+.verdict.bad{background:#FCEBEB;border-color:#E24B4A;color:#501313}
+.verdict.warn{background:#FAEEDA;border-color:#BA7517;color:#412402}
+.chart-wrap{position:relative;width:100%;height:180px}
+.btn-row{display:flex;gap:8px;margin-top:1rem;flex-wrap:wrap}
+@media(prefers-color-scheme:dark){
+  .badge-ok{background:#085041;color:#9FE1CB}
+  .badge-warn{background:#412402;color:#FAC775}
+  .badge-bad{background:#501313;color:#F7C1C1}
+  .verdict.ok{background:#04342C;color:#9FE1CB}
+  .verdict.bad{background:#501313;color:#F7C1C1}
+  .verdict.warn{background:#412402;color:#FAC775}
+}
+</style>
+
+<div class="root">
+
+<div class="section">
+  <div class="sec-title">Paramètres — ajustez en temps réel</div>
+  <div class="ctrl-row">
+    <span class="ctrl-lbl">Taxe France (€/colis)</span>
+    <input type="range" min="0" max="5" step="0.1" value="2" id="sl-tax" style="flex:1" oninput="recalc()">
+    <span class="ctrl-val" id="vl-tax">2,00 €</span>
+  </div>
+  <div class="ctrl-row">
+    <span class="ctrl-lbl">Volume (M colis/sem)</span>
+    <input type="range" min="1" max="10" step="0.5" value="5" id="sl-vol" style="flex:1" oninput="recalc()">
+    <span class="ctrl-val" id="vl-vol">5,0 M</span>
+  </div>
+  <div class="ctrl-row">
+    <span class="ctrl-lbl">Capacité Liège (M)</span>
+    <input type="range" min="0" max="5" step="0.5" value="3" id="sl-cap-li" style="flex:1" oninput="recalc()">
+    <span class="ctrl-val" id="vl-cap-li">3,0 M</span>
+  </div>
+</div>
+
+<div class="kpi-row">
+  <div class="kpi"><div class="kpi-lbl">GC moyen optimal</div><div class="kpi-val" id="kpi-gc">—</div><div class="kpi-sub" id="kpi-gc-sub">€/colis</div></div>
+  <div class="kpi"><div class="kpi-lbl">Coût total / semaine</div><div class="kpi-val" id="kpi-cost">—</div><div class="kpi-sub">€</div></div>
+  <div class="kpi"><div class="kpi-lbl">CO₂ / semaine</div><div class="kpi-val" id="kpi-co2">—</div><div class="kpi-sub" id="kpi-co2-sub">tonnes</div></div>
+  <div class="kpi"><div class="kpi-lbl">Économie vs réseau figé</div><div class="kpi-val" id="kpi-save">—</div><div class="kpi-sub">€/semaine</div></div>
+</div>
+
+<div class="route-grid" id="route-grid"></div>
+
+<div id="verdict-box" class="verdict ok" style="margin-bottom:1rem"></div>
+
+<div class="section">
+  <div class="sec-title">Comparaison coût vs CO₂</div>
+  <div style="display:flex;gap:16px;margin-bottom:8px;font-size:12px;color:var(--color-text-secondary)">
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#1D9E75"></span>Coût total (M€)</span>
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#E24B4A"></span>CO₂ (kt)</span>
+  </div>
+  <div class="chart-wrap"><canvas id="chart1"></canvas></div>
+</div>
+
+<div class="btn-row">
+  <button onclick="sendPrompt('Quelle stratégie multi-hub pour absorber les chocs réglementaires futurs ?')">Stratégie multi-hub ↗</button>
+  <button onclick="sendPrompt('Comment intégrer un critère CO₂ dans la fonction objectif de l\'optimisation ?')">Optimiser CO₂ aussi ↗</button>
+  <button onclick="sendPrompt('Quelles recommandations pour les décideurs publics face à ce paradoxe ?')">Recommandations politiques ↗</button>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const ROUTES = [
+  {id:'fr', name:'France direct', ct:1.55, co2kg:1.514, color:'#1D9E75'},
+  {id:'li', name:'Via Liège',     ct:1.85, co2kg:1.780, color:'#BA7517'},
+  {id:'am', name:'Via Amsterdam', ct:1.95, co2kg:1.860, color:'#E24B4A'},
+];
+
+let chart = null;
+
+function fmt(n,d=2){return n.toFixed(d).replace('.',',')}
+function fmtM(n){return fmt(n/1e6,2)+' M'}
+
+function recalc(){
+  const tax  = parseFloat(document.getElementById('sl-tax').value);
+  const vol  = parseFloat(document.getElementById('sl-vol').value)*1e6;
+  const capLi = parseFloat(document.getElementById('sl-cap-li').value)*1e6;
+
+  document.getElementById('vl-tax').textContent   = fmt(tax)+' €';
+  document.getElementById('vl-vol').textContent   = fmt(vol/1e6,1)+' M';
+  document.getElementById('vl-cap-li').textContent= fmt(capLi/1e6,1)+' M';
+
+  const gc = [
+    {id:'fr', gc: ROUTES[0].ct + tax, cap: Infinity},
+    {id:'li', gc: ROUTES[1].ct,        cap: capLi},
+    {id:'am', gc: ROUTES[2].ct,        cap: Infinity},
+  ];
+
+  const alloc = {fr:0, li:0, am:0};
+  let remaining = vol;
+  const sorted = [...gc].sort((a,b)=>a.gc-b.gc);
+  for(const r of sorted){
+    const take = Math.min(remaining, r.cap);
+    alloc[r.id] = take;
+    remaining -= take;
+    if(remaining <= 0) break;
+  }
+
+  const totalCost = ROUTES.reduce((s,r)=>s + alloc[r.id]*(r.ct+(r.id==='fr'?tax:0)),0);
+  const totalCo2  = ROUTES.reduce((s,r)=>s + alloc[r.id]*r.co2kg,0)/1000;
+  const rigidCost = vol*(ROUTES[0].ct+tax);
+  const saving    = rigidCost - totalCost;
+  const gcMoy     = totalCost/vol;
+
+  const baselineCo2 = vol*ROUTES[0].co2kg/1000;
+  const deltaCo2    = totalCo2 - baselineCo2;
+  const deltaCo2Pct = (deltaCo2/baselineCo2*100);
+
+  const gcClass = gcMoy <= 1.95 ? 'ok' : gcMoy <= 2.5 ? 'warn' : 'bad';
+  const co2Class = deltaCo2 > 0 ? 'bad' : 'ok';
+
+  document.getElementById('kpi-gc').className    = 'kpi-val '+gcClass;
+  document.getElementById('kpi-gc').textContent  = fmt(gcMoy)+' €';
+  document.getElementById('kpi-gc-sub').textContent = alloc.fr>0&&tax>0 ? 'arbitrage partiel' : alloc.fr===0&&tax>0 ? 'contournement total' : 'route directe';
+
+  document.getElementById('kpi-cost').className   = 'kpi-val '+gcClass;
+  document.getElementById('kpi-cost').textContent = fmtM(totalCost);
+
+  document.getElementById('kpi-co2').className    = 'kpi-val '+(deltaCo2>0?'bad':'ok');
+  document.getElementById('kpi-co2').textContent  = Math.round(totalCo2)+' t';
+  document.getElementById('kpi-co2-sub').textContent = deltaCo2>0 ? '+'+fmt(deltaCo2Pct,1)+'% vs baseline' : fmt(deltaCo2Pct,1)+'% vs baseline';
+
+  document.getElementById('kpi-save').className   = 'kpi-val '+(saving>0?'ok':'bad');
+  document.getElementById('kpi-save').textContent = fmtM(saving);
+
+  const grid = document.getElementById('route-grid');
+  grid.innerHTML = ROUTES.map(r=>{
+    const gcR = r.ct + (r.id==='fr'?tax:0);
+    const a   = alloc[r.id];
+    const pct = Math.round(a/vol*100);
+    const isOpt = a>0 && pct===Math.max(...ROUTES.map(x=>Math.round(alloc[x.id]/vol*100)));
+    const isAvo = a===0;
+    const cls   = isAvo?'avoided':isOpt?'optimal':'';
+    let badge,bClass;
+    if(isAvo){badge='Contourné';bClass='badge-off'}
+    else if(r.id==='fr'&&tax>0){badge='Sous-optimal';bClass='badge-bad'}
+    else if(pct>=40){badge='Hub dominant';bClass='badge-ok'}
+    else{badge='Secondaire';bClass='badge-warn'}
+    return `<div class="rcard ${cls}">
+      <span class="rcard-badge ${bClass}">${badge}</span>
+      <div class="rcard-name">${r.name}</div>
+      <div class="rcard-gc" style="color:${r.id==='fr'&&tax>0?'#E24B4A':r.color}">${fmt(gcR)} €</div>
+      <div class="rcard-sub">${fmt(r.co2kg,3)} kg CO₂/colis</div>
+      <div class="alloc-bar" style="width:${pct}%;background:${r.color}"></div>
+      <div class="alloc-lbl">${fmt(a/1e6,1)} M colis — ${pct}% du flux</div>
+    </div>`;
+  }).join('');
+
+  let vText, vClass;
+  if(tax===0){
+    vText='Réseau en régime logistique pur — France dominante, coût et CO₂ minimaux.';
+    vClass='ok';
+  } else if(alloc.fr===0){
+    vText=`Contournement total. France hors réseau. Économies : ${fmtM(saving)} €/sem. Mais CO₂ : ${deltaCo2>0?'+':''}${Math.round(deltaCo2)} t/sem (${fmt(deltaCo2Pct,1)}%). Paradoxe CO₂ actif.`;
+    vClass='bad';
+  } else if(alloc.fr<vol){
+    vText=`Arbitrage mixte. France partiellement contournée. GC moyen : ${fmt(gcMoy)} €. Économies : ${fmtM(saving)} €/sem.`;
+    vClass='warn';
+  } else {
+    vText=`Taxe trop faible pour déclencher l'arbitrage (ΔGC = ${fmt(tax)} € < écart Liège = ${fmt(ROUTES[1].ct-ROUTES[0].ct)} €). Flux maintenus en France.`;
+    vClass='ok';
+  }
+  const vb = document.getElementById('verdict-box');
+  vb.textContent = vText;
+  vb.className = 'verdict '+vClass;
+
+  const labels = ROUTES.map(r=>r.name);
+  const costsM = ROUTES.map(r=>(alloc[r.id]*(r.ct+(r.id==='fr'?tax:0))/1e6));
+  const co2kt  = ROUTES.map(r=>(alloc[r.id]*r.co2kg/1e6));
+  if(!chart){
+    chart = new Chart(document.getElementById('chart1'),{
+      type:'bar',
+      data:{
+        labels,
+        datasets:[
+          {label:'Coût (M€)',data:costsM,backgroundColor:'#1D9E75',yAxisID:'y1'},
+          {label:'CO₂ (kt)',data:co2kt,backgroundColor:'#E24B4A',yAxisID:'y2'},
+        ]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales:{
+          x:{ticks:{color:'#888780',font:{size:11}},grid:{color:'rgba(136,135,128,0.12)'},autoSkip:false},
+          y1:{position:'left',ticks:{color:'#1D9E75',font:{size:10}},grid:{color:'rgba(136,135,128,0.12)'},title:{display:true,text:'M€',color:'#1D9E75',font:{size:10}}},
+          y2:{position:'right',ticks:{color:'#E24B4A',font:{size:10}},grid:{display:false},title:{display:true,text:'kt CO₂',color:'#E24B4A',font:{size:10}}},
+        }
+      }
+    });
+  } else {
+    chart.data.datasets[0].data = costsM;
+    chart.data.datasets[1].data = co2kt;
+    chart.update('none');
+  }
+}
+
+recalc();
+</script>
